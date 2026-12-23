@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROM Search</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/_sdk/rl.js" defer></script>
+  <script src="build-flags.js" defer></script>
+  <script src="catalog.js" defer></script>
+  <script src="platforms.js" defer></script>
+  <script src="viewer.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>ROM Search</h1>
+    </header>
+    <form id="search-form" class="panel">
+      <label for="query">Game title</label>
+      <div class="search-row">
+        <input id="query" type="search" placeholder="Super Mario Galaxy" maxlength="140" autocomplete="off" required>
+        <button class="primary" type="submit" id="search">Search</button>
+        <button type="button" id="stop" hidden>Stop</button>
+      </div>
+      <div class="console-filter">
+        <label for="console">Console</label>
+        <select id="console">
+          <option value="">All consoles</option>
+        </select>
+      </div>
+      <details id="options">
+        <summary id="source-summary">Sources</summary>
+        <fieldset>
+          <legend>Sources to check</legend>
+          <div class="source-actions">
+            <button id="select-all" type="button">Select all</button>
+            <button id="select-direct" type="button">Select direct sources</button>
+          </div>
+          <div id="sources" class="sources"></div>
+        </fieldset>
+        <div class="index-settings">
+          <label for="brave-key">Brave Search API key <span class="muted">(optional)</span></label>
+          <input id="brave-key" type="password" autocomplete="off" spellcheck="false" maxlength="256" aria-describedby="brave-help">
+          <p id="brave-help">Adds indexed results for sources the add-on can’t search directly. Your key stays in memory. Indexed searches use your Brave API quota.</p>
+        </div>
+      </details>
+    </form>
+    <p id="error" role="alert" class="error" hidden></p>
+    <section id="viewer" class="panel viewer" aria-labelledby="viewer-title" hidden>
+      <div class="viewer-navigation">
+        <button id="viewer-results" type="button">← Results</button>
+        <button id="viewer-back" type="button" hidden>Previous page</button>
+      </div>
+      <header>
+        <h2 id="viewer-title" tabindex="-1"></h2>
+        <p id="viewer-url" class="viewer-url"></p>
+      </header>
+      <p id="viewer-summary" hidden></p>
+      <p id="viewer-status" role="status" hidden></p>
+      <ul id="viewer-links" class="viewer-links"></ul>
+    </section>
+    <section id="output" class="output" aria-labelledby="results-title" hidden>
+      <div class="section-heading">
+        <h2 id="results-title">Matches</h2>
+        <p id="progress" role="status"></p>
+      </div>
+      <ul id="matches" class="matches"></ul>
+      <details class="panel checks">
+        <summary id="checks-title">Source checks</summary>
+        <ul id="checks"></ul>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
