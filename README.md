@@ -14,7 +14,7 @@ ROM Search requires RecompLauncher 0.90.0-beta.4 or later. Install a newer relea
 
 ## Coverage
 
-The add-on queries 12 website search forms, MiNERVA’s public catalog API, and the three named Internet Archive collections. Archive results distinguish collection file listings from exact filenames found inside public ZIP inventories. An inaccessible inventory is shown as incomplete. The add-on reads listings and ZIP inventories as text without fetching game payloads.
+The add-on queries 12 website search forms, MiNERVA’s public catalog API, and the three named Internet Archive collections. Each MiNERVA match opens its catalog record. Archive results distinguish collection file listings from exact filenames found inside public ZIP inventories. An inaccessible inventory is shown as incomplete. The add-on reads listings and ZIP inventories as text without fetching game payloads.
 
 The other ten entries have browser search links. The r/Roms entry provides the directory and its alternate mirror. For sites with no working direct search, you can optionally enter a Brave Search API key. Each such site uses one indexed request per search. The key stays in memory and is sent in the authorization header to Brave only. Indexed listings can be stale. ROMhacking.net results are labeled as patches or resources, and FitGirl results as PC repack listings.
 

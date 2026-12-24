@@ -2,6 +2,8 @@
 
 const LISTING_LIMIT = 12;
 const INDEX_ENDPOINT = 'https://api.search.brave.com/res/v1/web/search';
+const MINERVA_PAGE_SIZE = 100;
+const MINERVA_PAGE_LIMIT = 3;
 const WP_POST = /^\/(?!category\/|tag\/|author\/|page\/|comments\/|wp-)[^/]+\/?$/i;
 const ROM_PATH = /^\/roms?\/[^/]+\/[^/]+\/?$/i;
 const GAME_FILE = /\.(?:7z|rar|zip|nes|fds|gb|gbc|gba|nds|3ds|cia|cci|n64|z64|v64|sfc|smc|sms|gg|md|gen|smd|pce|a26|a78|lnx|ngp|ngc|ws|wsc|iso|xiso|gcm|gcz|rvz|wbfs|wad|chd|bin|cue|cso|zso|pbp|pkg|nsp|nsz|xci|xcz|img|gdi|cdi)$/i;
@@ -203,7 +205,7 @@ let archiveRetryAt = 0;
 async function readArchive(net, url, type) {
   if (Date.now() < archiveRetryAt) throw new SourceError('Internet Archive asked the add-on to wait before retrying.', 429);
   try {
-    return await readResponse(net, url, type, { 'User-Agent': 'ROMSearch/0.2.5 (RecompLauncher plugin)' });
+    return await readResponse(net, url, type, { 'User-Agent': 'ROMSearch/0.2.6 (RecompLauncher plugin)' });
   } catch (error) {
     if (error.status === 429) {
       const seconds = Number(error.retryAfter);
@@ -302,21 +304,32 @@ async function searchArchive(source, query, net, stopped, platform) {
   };
 }
 
-async function searchMinerva(source, query, net, platform) {
-  const url = withQuery('https://minerva-archive.org/v1/api/rom/search', { query, tokenised: true, offset: 0 });
-  const rows = await readResponse(net, url, 'application/json');
-  if (!Array.isArray(rows)) throw new SourceError('MiNERVA returned an unexpected catalog response.');
-  const searchPage = withQuery(source.url, { query });
-  return bestMatches(rows.filter((row) => typeof row?.full_path === 'string').map((row) => {
-    const filename = leaf(row.full_path);
-    const result = makeResult(filename, searchPage, query, source.kind, row.full_path.slice(0, 320), row.full_path);
-    return filterForPlatform(result, platform, { filename, path: row.full_path });
-  }));
+async function searchMinerva(source, query, net, stopped, platform) {
+  const searchEndpoint = new URL('/v1/api/rom/search', source.url);
+  const listingPage = new URL('/rom', source.url);
+  for (let page = 0; page < MINERVA_PAGE_LIMIT; page++) {
+    if (stopped()) return { results: [] };
+    const url = withQuery(searchEndpoint, { query: query.toLowerCase(), tokenised: true, offset: page * MINERVA_PAGE_SIZE });
+    const rows = await readResponse(net, url, 'application/json');
+    if (!Array.isArray(rows)) throw new SourceError('MiNERVA returned an unexpected catalog response.');
+
+    // MiNERVA includes one extra row to indicate that another page exists.
+    const results = bestMatches(rows.slice(0, MINERVA_PAGE_SIZE).flatMap((row) => {
+      const id = typeof row?.id === 'number' && Number.isSafeInteger(row.id) ? String(row.id) : row?.id;
+      if (typeof id !== 'string' || !/^\d+$/.test(id) || typeof row.full_path !== 'string') return [];
+      const filename = leaf(row.full_path);
+      const listing = withQuery(listingPage, { id });
+      const result = makeResult(filename, listing, query, source.kind, row.full_path.slice(0, 320), row.full_path);
+      return filterForPlatform(result, platform, { filename, path: row.full_path });
+    }));
+    if (results.length || rows.length <= MINERVA_PAGE_SIZE) return { results };
+  }
+  return { results: [], note: `MiNERVA has more records beyond the first ${MINERVA_PAGE_SIZE * MINERVA_PAGE_LIMIT} checked.` };
 }
 
 async function searchDirect(source, query, net, stopped, platform) {
   if (source.type === 'archive') return searchArchive(source, query, net, stopped, platform);
-  if (source.type === 'minerva') return { results: await searchMinerva(source, query, net, platform) };
+  if (source.type === 'minerva') return searchMinerva(source, query, net, stopped, platform);
   const url = withQuery(source.endpoint, { [source.parameter]: query });
   const html = await readResponse(net, url, 'text/html');
   return { results: parseSiteResults(html, source, url, query, platform) };
@@ -349,6 +362,5 @@ function sourcePage(source, query, browser = false, platform) {
   if (browser && source.type !== 'archive' && source.id !== 'megathread') {
     return withQuery('https://search.brave.com/search', { q: indexQuery(source, query, platform) });
   }
-  if (source.type === 'minerva') return withQuery(source.url, { query });
   return source.url;
 }

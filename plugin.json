@@ -1,7 +1,7 @@
 {
   "id": "rom-source-search",
   "name": "ROM Search",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Search game listings from one page and open matches on their source websites.",
   "page": { "title": "ROM Search", "entry": "index.html" },
   "menu": [{ "id": "search-game", "label": "Search in ROM Search" }],
