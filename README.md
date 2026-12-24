@@ -8,6 +8,8 @@ ROM Search is a plugin for RecompLauncher. Enter a game title to see matching li
 
 Choose from 78 platforms before searching to show listings with matching platform information. **All consoles** includes listings whose platform cannot be identified.
 
+For an installed library game, open its **⋯** menu and choose **Search in ROM Search**. The addon uses RecompLauncher’s public catalog to find the original title and console, then searches with your selected sources. The launcher may ask you to allow the catalog connection the first time.
+
 ROM Search requires RecompLauncher 0.90.0-beta.4 or later. Install a newer release the same way to update in place and keep your saved source choices. If you installed a version named ROM Source Search, the new release updates that installation.
 
 ## Coverage
@@ -20,7 +22,7 @@ Lategames currently redirects to ROMsGames, so its adapter queries that destinat
 
 ## Package
 
-ZIP `plugin.json`, `index.html`, `style.css`, `build-flags.js`, `catalog.js`, `platforms.js`, `viewer.js`, and `app.js` at the archive root and use the `.rlplugin` extension. The native package enables `NATIVE_FILE_DOWNLOADS`, adds the `download` permission, and includes the source sites the viewer can open.
+ZIP `plugin.json`, `index.html`, `style.css`, `build-flags.js`, `catalog.js`, `platforms.js`, `launcher-games.js`, `viewer.js`, and `app.js` at the archive root and use the `.rlplugin` extension. The native package enables `NATIVE_FILE_DOWNLOADS`, adds the `download` permission, and includes the source sites the viewer can open.
 
 - [RecompLauncher plugin guide](https://github.com/elripalda/RecompLauncher/blob/main/docs/PLUGINS.md)
 - [Internet Archive Metadata API](https://archive.org/developers/md-read.html)

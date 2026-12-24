@@ -203,7 +203,7 @@ let archiveRetryAt = 0;
 async function readArchive(net, url, type) {
   if (Date.now() < archiveRetryAt) throw new SourceError('Internet Archive asked the add-on to wait before retrying.', 429);
   try {
-    return await readResponse(net, url, type, { 'User-Agent': 'ROMSearch/0.2.4 (RecompLauncher plugin)' });
+    return await readResponse(net, url, type, { 'User-Agent': 'ROMSearch/0.2.5 (RecompLauncher plugin)' });
   } catch (error) {
     if (error.status === 429) {
       const seconds = Number(error.retryAfter);

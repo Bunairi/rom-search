@@ -6,13 +6,17 @@ const ui = {
   sources: byId('sources'), summary: byId('source-summary'), all: byId('select-all'),
   direct: byId('select-direct'), key: byId('brave-key'), error: byId('error'),
   output: byId('output'), progress: byId('progress'), matches: byId('matches'),
-  checks: byId('checks'), checksTitle: byId('checks-title'),
+  checks: byId('checks'), checksTitle: byId('checks-title'), shortcutStatus: byId('shortcut-status'),
 };
 
 const choices = new Map();
 const SOURCE_SELECTION_KEY = 'selectedSources';
+const GAME_MENU_ITEM = 'search-game';
 let pendingSelection = null;
 let savingSelection = false;
+let storageWrites = Promise.resolve();
+let launcherGameIndexRequest;
+let shortcutLookup = null;
 let active = null;
 const viewer = NATIVE_FILE_DOWNLOADS ? createListingViewer((visible) => { ui.output.hidden = visible || !active; }) : null;
 
@@ -27,6 +31,11 @@ function button(label, action) {
 function showError(message) {
   ui.error.textContent = message;
   ui.error.hidden = !message;
+}
+
+function showShortcutStatus(message) {
+  ui.shortcutStatus.textContent = message;
+  ui.shortcutStatus.hidden = !message;
 }
 
 async function openListing(request, from) {
@@ -46,7 +55,7 @@ function selectedSources() {
 function updateSelection() {
   const selected = selectedSources();
   ui.summary.textContent = `Sources · ${selected.length} selected`;
-  ui.search.disabled = !globalThis.rl || selected.length === 0 || Boolean(active && !active.done);
+  ui.search.disabled = !globalThis.rl || selected.length === 0 || Boolean(shortcutLookup || active && !active.done);
 }
 
 function chooseAll(directOnly) {
@@ -67,13 +76,19 @@ async function saveSelection() {
     const selection = pendingSelection;
     pendingSelection = null;
     try {
-      await storage.set(SOURCE_SELECTION_KEY, selection);
+      await saveSetting(SOURCE_SELECTION_KEY, selection);
       if (ui.error.textContent === saveError) showError('');
     } catch {
       showError(saveError);
     }
   }
   savingSelection = false;
+}
+
+function saveSetting(key, value) {
+  const write = storageWrites.then(() => rl.storage.set(key, value));
+  storageWrites = write.catch(() => {});
+  return write;
 }
 
 function buildChoices(selectedIds) {
@@ -253,8 +268,7 @@ function finish(job) {
   renderResults(job);
 }
 
-async function startSearch(event) {
-  event.preventDefault();
+async function startSearch() {
   if (ui.search.disabled) return;
   const query = gameQuery(ui.query.value);
   if (!words(query).length) {
@@ -303,19 +317,70 @@ async function startSearch(event) {
   if (!job.stopped) finish(job);
 }
 
-ui.form.addEventListener('submit', (event) => startSearch(event).catch(() => {
-  if (active && !active.done) finish(active);
-  showError('The launcher could not complete the search.');
-}));
-ui.all.addEventListener('click', () => chooseAll(false));
-ui.direct.addEventListener('click', () => chooseAll(true));
-ui.stop.addEventListener('click', () => {
+function stopSearch() {
   if (!active || active.done) return;
   active.stopped = true;
   for (const row of active.rows.values()) {
     if (['queued', 'direct', 'index'].includes(row.stage)) updateCheck(row, 'stopped');
   }
   finish(active);
+}
+
+async function runSearch() {
+  try {
+    await startSearch();
+  } catch {
+    if (active && !active.done) finish(active);
+    showError('The launcher could not complete the search.');
+  }
+}
+
+async function searchLibraryGame({ item, game } = {}) {
+  if (item !== GAME_MENU_ITEM || typeof game?.id !== 'string') return;
+  const lookup = Symbol();
+  shortcutLookup = lookup;
+  showError('');
+  showShortcutStatus('Looking up the original game in RecompLauncher’s catalog…');
+  await selectionReady;
+  if (lookup !== shortcutLookup) return;
+  stopSearch();
+  updateSelection();
+
+  launcherGameIndexRequest ??= loadLauncherGameIndex(rl.storage, rl.net, saveSetting);
+  let target;
+  try {
+    const games = await launcherGameIndexRequest;
+    if (Object.hasOwn(games, game.id)) target = games[game.id];
+  } catch {
+    launcherGameIndexRequest = null;
+  }
+  if (lookup !== shortcutLookup) return;
+  shortcutLookup = null;
+  updateSelection();
+  if (!target?.[0]) {
+    showShortcutStatus('');
+    showError('The original game title is unavailable. Enter the title and pick its console to search.');
+    return;
+  }
+  const [title, platform] = target;
+  ui.query.value = title.slice(0, ui.query.maxLength);
+  ui.console.value = PLATFORMS.has(platform) ? platform : '';
+  showShortcutStatus(ui.console.value ? '' : 'The catalog did not identify one console for this game. Searching all consoles.');
+  if (!selectedSources().length) {
+    showError('Select at least one source to search for this game.');
+    return;
+  }
+  await runSearch();
+}
+
+ui.form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!shortcutLookup) showShortcutStatus('');
+  runSearch();
 });
+ui.all.addEventListener('click', () => chooseAll(false));
+ui.direct.addEventListener('click', () => chooseAll(true));
+ui.stop.addEventListener('click', stopSearch);
 buildPlatformOptions();
-loadSelection();
+const selectionReady = loadSelection();
+globalThis.rl?.on('menu', searchLibraryGame);
